@@ -3,12 +3,12 @@
    then 360 frames = one turn, one degree each. A key frame every 8 (drift: 16).
    The browser's own video chip decodes them (WebCodecs); where that is missing, a hidden <video> plays the same file. */
 const mod = (a, n) => ((a % n) + n) % n, clamp = (x, b) => Math.max(0, Math.min(b, x)), TURN = 360, GOP = 8, DRIFT = 1000;      // pictures of the drift are kept under 1000, 1001, ...
-let index; const list = () => index ||= fetch('m/index.json?v=6').then(r => r.json());
+let index; const list = () => index ||= fetch('m/index.json?v=7').then(r => r.json());
 
 export class Film {
   constructor(id, wide) { this.id = id; this.key = `${id}-${wide ? 'l' : 'p'}`; this.keep = wide ? 48 : 36; this.queue = []; this.bag = new Map(); this.asked = new Map(); this.at = 0; this.got = 0; this.phase = 'lean'; this.open = this.load().catch(e => { console.warn('film', e); this.dead = true; }); }
   async load() {
-    const m = this.m = (await list())[this.key]; if (!m) return this.pictures(); this.lean = m.lean; this.slow = m.drift || 0; this.t0 = this.lean + this.slow; this.w = m.w; this.h = m.h; let p = m.off; this.pos = m.sizes.map(s => (p += s) - s); this.url = `m/${this.key}.mp4?v=6`;
+    const m = this.m = (await list())[this.key]; if (!m) return this.pictures(); this.lean = m.lean; this.slow = m.drift || 0; this.t0 = this.lean + this.slow; this.w = m.w; this.h = m.h; let p = m.off; this.pos = m.sizes.map(s => (p += s) - s); this.url = `m/${this.key}.mp4?v=7`;
     const cfg = {codec: m.codec, codedWidth: m.w, codedHeight: m.h, description: Uint8Array.from(atob(m.desc), c => c.charCodeAt(0)), optimizeForLatency: true};
     this.chip = !location.search.includes('video') && 'VideoDecoder' in window && await VideoDecoder.isConfigSupported(cfg).then(r => r.supported, () => false);
     if (this.gone) return; if (!this.chip) return this.openVideo();
