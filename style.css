@@ -13,8 +13,6 @@ body.dig{overflow:hidden;position:fixed;inset:0}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0}
 #seq{touch-action:pan-y;cursor:grab}
 #seq:active{cursor:grabbing}
-#seq.wipe{animation:wipe 1.25s linear forwards;-webkit-mask:linear-gradient(135deg,transparent 0 33.3%,#000 50%) 100% 100%/300% 300% no-repeat;mask:linear-gradient(135deg,transparent 0 33.3%,#000 50%) 100% 100%/300% 300% no-repeat}
-@keyframes wipe{from{-webkit-mask-position:100% 100%;mask-position:100% 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
 
 .btn{font:600 1.08rem/1.2 Piazzolla,Georgia,serif;color:var(--paper);background:var(--ink);border:0;border-radius:3px;min-height:52px;padding:.8em 1.5em .72em;cursor:pointer;box-shadow:0 2px 0 #0004,0 10px 22px -10px #0009;transition:transform .15s,background .2s}
 .btn:hover{background:#432a1a}.btn:active{transform:translateY(2px)}

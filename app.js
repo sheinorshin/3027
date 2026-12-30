@@ -1,10 +1,10 @@
-import {Sand} from './sand.js';
-import {T, FINDS, PHRASE} from './text.js';
+import {Sand} from './sand.js?v=2';
+import {T, FINDS, PHRASE} from './text.js?v=2';
+import {Film} from './film.js?v=2';
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const wait = ms => new Promise(r => setTimeout(r, ms)), clamp = (x, a, b) => x < a ? a : x > b ? b : x, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const stage = $('#stage'), cv = $('#seq'), cx = cv.getContext('2d', {alpha: false}), card = $('#card'), diary = $('#diary'), hint = $('#hint');
-const net = navigator.connection || {}, slow = net.saveData || /2g|3g/.test(net.effectiveType || '');
-const LEAN = 12, TURN = 48, wide = () => innerWidth >= 760 && innerWidth >= innerHeight;
+const stage = $('#stage'), cv = $('#seq'), cx = cv.getContext('2d'), card = $('#card'), diary = $('#diary'), hint = $('#hint');
+const wide = () => innerWidth >= 760 && innerWidth >= innerHeight;
 document.body.className = 'dig'; let at = 0, mode = 'open';
 
 /* ---- sound: real recordings, see snd/SOURCES.txt */
@@ -19,28 +19,34 @@ const btn = $('#snd'); const label = () => { btn.setAttribute('aria-label', S.mu
 btn.onclick = () => { S.mute = !S.mute; S.to(S.out, S.mute ? 0 : 1, .08); label(); };
 document.addEventListener('visibilitychange', () => { if (S.ac) document.hidden ? S.ac.suspend() : S.ac.resume(); });
 
-/* ---- picture sequence of one find: 0..12 the camera leans in, then one turn */
-const Q = {id: null, im: [], f: 0, lean: 0, vel: 0, src: (id, i) => `f/${id}/${String(i).padStart(2, '0')}.webp`,
-  load(id) { if (Q.id === id) return; Q.id = id; Q.f = Q.lean = Q.vel = 0; const im = Q.im = [], n = LEAN + TURN, o = []; for (let i = 0; i <= LEAN; i++) o.push(i); for (const k of slow ? [8, 4, 2] : [8, 4, 2, 1]) for (let i = LEAN; i < n; i += k) if (!o.includes(i)) o.push(i);
-    let k = 0; const more = () => { if (k >= o.length || Q.id !== id) return; const i = o[k++], g = new Image(); let tries = 0; g.decoding = 'async'; g.onload = () => { im[i] = g; if (mode !== 'dig') Q.draw(); more(); }; g.onerror = () => { if (tries++ < 2) setTimeout(() => g.src = Q.src(id, i) + '?' + tries, 800); else more(); }; g.src = Q.src(id, i); }; for (let j = 0; j < 5; j++) more(); },
-  ready(n = LEAN) { return new Promise(r => { const t0 = Date.now(), f = () => { let c = 0; for (let i = 0; i <= n; i++) c += !!Q.im[i]; c > n || Date.now() - t0 > 12000 ? r() : setTimeout(f, 60); }; f(); }); },
-  pick() { if (Q.lean < 1) { const w = Q.lean * LEAN; for (let d = 0; d <= LEAN; d++) for (const i of [Math.round(w) - d, Math.round(w) + d]) if (i >= 0 && i <= LEAN && Q.im[i]) return Q.im[i]; return null; }
-    const w = ((Q.f % TURN) + TURN) % TURN, r = Math.round(w); for (let d = 0; d <= TURN / 2; d++) for (const i of [r - d, r + d]) { const g = Q.im[LEAN + ((i % TURN) + TURN) % TURN]; if (g) return g; } return null; },
-  room() { const W = innerWidth, H = stage.clientHeight; return wide() ? [W - card.offsetWidth, H] : [W, H - card.offsetHeight + 8]; },
-  draw() { const g = Q.pick(); if (!g || cv.hidden) return; const W = stage.clientWidth, H = stage.clientHeight, d = Math.min(devicePixelRatio || 1, 2), pw = Math.round(W * d), ph = Math.round(H * d); if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-    const e = Q.lean * Q.lean * (3 - 2 * Q.lean), [rw, rh] = Q.room(), a = Math.max(W, H), b = Math.max(rw, rh, wide() ? 0 : W / .8), s = a + (b - a) * e, x = W / 2 + (rw / 2 - W / 2) * e, y = H / 2 + (rh / 2 - H / 2) * e; cx.setTransform(d, 0, 0, d, 0, 0); cx.imageSmoothingQuality = 'high'; cx.drawImage(g, x - s / 2, y - s / 2, s, s); },
-  leanIn(ms = 1900) { return new Promise(r => { if (calm) { Q.lean = 1; Q.draw(); return r(); } const t0 = performance.now(), f = t => { Q.lean = clamp((t - t0) / ms, 0, 1); Q.draw(); Q.lean < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); },
-  spin() { if (Q.raf) return; const f = () => { Q.raf = 0; if (Q.held || mode !== 'look') return; Q.f += Q.vel; Q.vel *= .94; Q.draw(); if (Math.abs(Q.vel) > .015) Q.raf = requestAnimationFrame(f); }; Q.raf = requestAnimationFrame(f); },
-  sway() { if (calm) return; const t0 = performance.now(), id = Q.id, f = t => { const k = (t - t0) / 2600; if (Q.touched || Q.id !== id || mode !== 'look') return; if (k >= 1) { Q.f = 0; Q.draw(); return; } Q.f = 5 * Math.sin(k * Math.PI * 2) * Math.sin(k * Math.PI); Q.draw(); requestAnimationFrame(f); }; requestAnimationFrame(f); }};
-{ let x0 = 0, f0 = 0, lx = 0, lt = 0; const px = () => Math.min(stage.clientWidth, 900) / 30;                    // one swipe over the screen = about 225 degrees
+/* ---- the camera: leans in, then turns round the find. Films with both cuts, tall for phones and wide for PCs, see film.js */
+const LEAN = 1600, TURN = 360, UNIT = 1600 / 4.7;                                                             // UNIT = film pixels for the radius of the find when leaned in
+const Q = {id: null, film: null, f: 0, lean: 0, vel: 0,
+  load(id) { if (Q.id === id && Q.wide === wide()) return; Q.film?.close(); Q.id = id; Q.wide = wide(); Q.f = Q.lean = Q.vel = 0; Q.film = new Film(id, Q.wide); Q.film.onpic = () => { if (mode !== 'dig' && Q.lean === 1) Q.ask(); }; },
+  ready() { return Q.film.ready(); },
+  size() { Q.W = stage.clientWidth; Q.H = stage.clientHeight; Q.ch = card.offsetHeight; Q.cw = card.offsetWidth; const d = Math.min(devicePixelRatio || 1, 2), pw = Math.round(Q.W * d), ph = Math.round(Q.H * d); Q.d = d; if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; } cx.setTransform(d, 0, 0, d, 0, 0); cx.imageSmoothingQuality = 'high'; },
+  room() { return wide() ? [Q.W - Q.cw, Q.H] : [Q.W, Q.H - Q.ch + 8]; },
+  ask() { if (!Q.raf) Q.raf = requestAnimationFrame(() => { Q.raf = 0; Q.draw(); }); },
+  draw() { const F = Q.film; if (!F?.m || cv.hidden) return; if (Q.lean === 1) F.look(Q.f, Q.vel); const g = Q.lean < 1 ? F.leanAt(Q.lean) : F.turnAt(Q.f); if (!g) return;
+    const {W, H} = Q, k = F.k, e = k * k * (3 - 2 * k), [rw, rh] = Q.room(), w = F.w, h = F.h;
+    let tx = 800 - 350 * e, ty = 800 - 320 * e; const side = F.old ? 720 : 1600, unit = F.old ? 720 / 2.75 : UNIT; if (F.old) tx = ty = .5; else if (Q.wide) { tx /= w; ty = (ty - Math.round(ty - 450)) / h; } else { ty /= h; tx = (tx - Math.round(tx - 450)) / w; }                    // where the find is in the film picture (cut out of 1600 x 1600)
+    const s0 = Math.max(W, H) / side, s1 = (wide() ? Math.max(rw, rh) / 2.75 : W / 2.4) / unit, x = W / 2 + (Math.min(rw / 2, s1 * (Q.wide && !F.old ? 450 : w / 2)) - W / 2) * e, y = H / 2 + (Math.min(rh / 2, s1 * (Q.wide || F.old ? h / 2 : 480)) - H / 2) * e;
+    let R = W, B = H; if (e > .3) { const c = card.getBoundingClientRect(); if (wide()) R = Math.min(W, c.left + 12); else B = Math.min(H, c.top + 12); }          // what the card covers needs no picture
+    const s = Math.max(s0 + (s1 - s0) * e, x / (tx * w), (R - x) / ((1 - tx) * w), y / (ty * h), (B - y) / ((1 - ty) * h)); cx.drawImage(g, x - tx * w * s, y - ty * h * s, w * s, h * s); },
+  /* fresh sand blows over it, from the top left */
+  wipe(ms) { return new Promise(r => { const t0 = performance.now(), {W, H} = Q, L = (W + H) / 2, f = t => { const k = clamp((t - t0) / ms, 0, 1), p = k * 1.5 - .5, g = cx.createLinearGradient(p * L, p * L, (p + .5) * L, (p + .5) * L); Q.draw(); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = g; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); },
+  leanIn(ms) { return new Promise(r => { Q.size(); if (calm) { Q.lean = 1; Q.film.leaned(); Q.draw(); return r(); } Q.film.play(); const t0 = performance.now(), f = t => { Q.lean = clamp((t - t0) / ms, 0, 1); if (Q.lean === 1) Q.film.leaned(); Q.draw(); Q.lean < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); },
+  spin() { if (Q.run) return; const f = () => { Q.run = 0; if (Q.held || mode !== 'look') return; Q.f += Q.vel; Q.vel *= .95; if (Math.abs(Q.vel) < .08) Q.vel = 0; Q.draw(); if (Q.vel) Q.run = requestAnimationFrame(f); }; Q.run = requestAnimationFrame(f); },
+  sway() { if (calm) return; const t0 = performance.now(), id = Q.id; let was = 0; const f = t => { const k = (t - t0) / 3200; if (Q.touched || Q.id !== id || mode !== 'look') return; Q.f = k >= 1 ? 0 : 26 * Math.sin(k * Math.PI * 2) * Math.sin(k * Math.PI); Q.vel = Q.f - was; was = Q.f; if (k >= 1) Q.vel = 0; Q.draw(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }};
+{ let x0 = 0, f0 = 0, lx = 0, lt = 0; const px = () => 225 / Math.min(stage.clientWidth, 900);                  // one swipe over the screen = 225 degrees
   cv.addEventListener('pointerdown', e => { if (mode !== 'look') return; Q.held = Q.touched = true; cv.setPointerCapture(e.pointerId); x0 = lx = e.clientX; f0 = Q.f; Q.vel = 0; lt = e.timeStamp; });
-  cv.addEventListener('pointermove', e => { if (!Q.held) return; Q.f = f0 - (e.clientX - x0) / px(); const dt = Math.max(8, e.timeStamp - lt); Q.vel = .6 * Q.vel - .4 * (e.clientX - lx) / px() / dt * 16; lx = e.clientX; lt = e.timeStamp; Q.draw(); });
-  const up = () => { if (Q.held) { Q.held = false; Q.vel = clamp(Q.vel, -1.2, 1.2); Q.spin(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.tabIndex = 0; cv.addEventListener('keydown', e => { const k = {ArrowLeft: 1, ArrowRight: -1}[e.key]; if (k && mode === 'look') { Q.touched = true; Q.f += k; Q.draw(); e.preventDefault(); } }); }
+  cv.addEventListener('pointermove', e => { if (!Q.held) return; Q.f = f0 - (e.clientX - x0) * px(); const dt = Math.max(8, e.timeStamp - lt); Q.vel = .6 * Q.vel - .4 * (e.clientX - lx) * px() / dt * 16; lx = e.clientX; lt = e.timeStamp; Q.ask(); });
+  const up = () => { if (Q.held) { Q.held = false; Q.vel = clamp(Q.vel, -9, 9); Q.spin(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.tabIndex = 0; cv.addEventListener('keydown', e => { const k = {ArrowLeft: 4, ArrowRight: -4}[e.key]; if (k && mode === 'look') { Q.touched = true; Q.f += k; Q.ask(); e.preventDefault(); } }); }
 
 /* ---- the sand */
 let sand = new Sand($('#sand'), {maxDpr: wide() ? 2 : 1.6, force2d: location.search === '?2d'}), moved = false, busy = false, since = 0, demo = 0;
-const put = (id, poke) => sand.load({dig: `img/${id}.webp`, cover: 'img/cover.webp', height: `img/${id}.png`, poke});
+const pics = id => ({dig: `img/${id}.webp?v=2`, height: `img/${id}.png`}), put = (id, poke) => sand.load({...pics(id), poke, ...(sand.src ? {} : {cover: 'img/cover.webp'})});
 sand.onStroke(s => { const v = s.down && s.sand && mode === 'dig' ? clamp(.15 + s.speed * 1.1, 0, 1) : 0; S.to(S.brush, v, v ? .04 : .12); if (v && !moved && s.id !== 'demo') { moved = true; since = Date.now(); hint.classList.remove('on'); S.play('brush' + (1 + (Math.random() * 4 | 0)), .7); } });
 sand.onProgress(p => { if (mode !== 'dig' || busy) return; if (p > .1 && moved) diary.classList.add('on'); if (p > .66 || (p > .42 && Date.now() - since > 15000)) found(); });
 sand.canvas.addEventListener('keydown', e => { if (mode === 'dig' && !busy && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); moved = true; found(); } });
@@ -50,12 +56,12 @@ function showHint() { const my = ++demo; setTimeout(async () => { if (moved || m
 /* ---- one find after the other */
 async function dig(i) { at = i; const F = FINDS[i]; mode = 'dig'; busy = moved = false; diary.classList.remove('on'); setTimeout(() => diary.textContent = F.diary, 500); sand.enabled = true; Q.load(F.id); if (i === 0) showHint(); if (S.ac) for (const n of i < 6 ? [F.id] : ['paper', 'pen', 'end']) S.get(n); }
 async function found() { busy = true; const F = FINDS[at], last = at === FINDS.length - 1; sand.enabled = false; hint.classList.remove('on'); S.to(S.brush, 0, .1); S.play('gust', last ? .5 : .8); fill(F, last);
-  await Promise.all([sand.clear(1500), Q.ready()]); cv.hidden = false; cv.classList.remove('wipe'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', F.alt); Q.lean = 0; Q.draw(); sand.stop(); diary.classList.remove('on'); if (!last) S.play(F.id, .9, .5); else S.to(S.wind, .12, 1.5);
-  setTimeout(() => { card.classList.add('on'); card.inert = false; }, 700); await Q.leanIn(last ? 2600 : 1900); mode = 'look'; Q.touched = false; if (last) return register(); Q.sway();
-  const n = FINDS[at + 1]; for (const e of ['webp', 'png']) { const g = new Image(); g.src = `img/${n.id}.${e}`; } }
+  await Promise.all([sand.clear(1500), Q.ready()]); Q.size(); cv.hidden = false; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', F.alt); Q.lean = 0; Q.draw(); sand.stop(); diary.classList.remove('on'); if (!last) S.play(F.id, .9, .5); else S.to(S.wind, .12, 1.5);
+  setTimeout(() => { card.classList.add('on'); card.inert = false; }, 500); await Q.leanIn(last ? 2400 : LEAN); mode = 'look'; Q.touched = false; if (last) return register(); Q.sway();
+  const n = FINDS[at + 1]; setTimeout(() => sand.prepare(pics(n.id)).catch(() => 0), 900); }
 function fill(F, last) { card.replaceChildren(); card.append(el('p', 'n', `${T.no} ${at + 1}`), el('h2', '', F.name)); if (last) { const b = el('div'); b.id = 'reg'; card.append(b); T.reg.forEach(t => b.append(el('p', 't say', t))); return; }
   const c = el('p', 'con'); c.append(el('span', '', T.concl), el('b', 'ink', F.con)); const b = el('button', 'btn', at === FINDS.length - 2 ? T.last : T.next); b.type = 'button'; b.onclick = next; card.append(el('p', 'say', F.say), c, b); }
-async function next() { if (mode !== 'look') return; mode = 'move'; card.classList.remove('on'); card.inert = true; const i = at + 1; S.play('gust', .55); sand.start(); await put(FINDS[i].id, FINDS[i].poke || 0); if (!wide()) await wait(250); cv.classList.add('wipe'); await wait(calm ? 50 : 1250); cv.hidden = true; cv.classList.remove('wipe'); dig(i); }
+async function next() { if (mode !== 'look') return; mode = 'move'; card.classList.remove('on'); card.inert = true; const i = at + 1; S.play('gust', .55); sand.start(); await put(FINDS[i].id, FINDS[i].poke || 0); if (!wide()) await wait(250); if (!calm) await Q.wipe(1250); cv.hidden = true; dig(i); }
 
 /* ---- the register: nobody jokes any more */
 async function register() { const t = [...card.querySelectorAll('.t')]; await wait(500); t[0].classList.add('on'); await wait(4600); S.play('paper', .8);
@@ -67,7 +73,7 @@ async function music() { S.mu = await S.play('end', .7); }
 
 /* ---- everything again, understood */
 async function after() { if (mode === 'after') return; mode = 'after'; const A = $('#after'); A.append(el('h1', '', T.wrong));
-  for (const F of FINDS.slice(0, 6)) { const f = el('article', 'f'), im = el('img', 'im'), d = el('div'), h = el('h2'), p = el('p', '', F.yes), a = el('a', '', `${T.site}: ${F.site}`); im.loading = 'lazy'; im.src = Q.src(F.id, LEAN); im.alt = F.alt; h.append(el('s', '', F.name), ' ', el('b', 'ink', F.real)); if (F.sign) p.append(el('i', '', F.sign)); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; d.append(h, p, a); f.append(im, d); A.append(f); }
+  for (const F of FINDS.slice(0, 6)) { const f = el('article', 'f'), im = el('img', 'im'), d = el('div'), h = el('h2'), p = el('p', '', F.yes), a = el('a', '', `${T.site}: ${F.site}`); im.loading = 'lazy'; im.src = `img/${F.id}_near.webp?v=2`; im.alt = F.alt; h.append(el('s', '', F.name), ' ', el('b', 'ink', F.real)); if (F.sign) p.append(el('i', '', F.sign)); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; d.append(h, p, a); f.append(im, d); A.append(f); }
   const F = FINDS[6], l = el('p', 'all', T.all); A.append(l); const f = el('p'), a = el('a', '', `${T.site}: ${F.site}`); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; const box = el('div', 'f'); box.style.cssText = 'display:block;margin:18px auto 0'; box.append(a); A.append(box);
   const E = $('#end'), Ls = E.querySelector('.lines'); T.end.forEach(t => Ls.append(el('p', '', t))); const come = el('button', 'btn', T.come); come.type = 'button'; come.disabled = true; Ls.append(come); $('#boardtxt').textContent = '';
   A.hidden = E.hidden = false; document.querySelector('footer').hidden = false; document.body.className = ''; E.prepend(sand.canvas); sand.enabled = false; sand.canvas.style.touchAction = 'pan-y'; sand.canvas.tabIndex = -1; put('board', 0).then(() => sand.start());
@@ -75,7 +81,7 @@ async function after() { if (mode === 'after') return; mode = 'after'; const A =
   const o = new IntersectionObserver(async s => { if (!s[0].isIntersecting) return; o.disconnect(); S.to(S.wind, .4, 2); S.get('bell'); S.get('school'); for (const p of Ls.querySelectorAll('p')) { p.classList.add('on'); await wait(2300); } come.disabled = false; come.classList.add('on'); come.onclick = enter; }, {threshold: .6}); o.observe(E); }
 async function enter() { const E = $('#end'); this.disabled = true; E.scrollIntoView({behavior: 'smooth'}); S.play('bell', 1); if (S.mu) S.to(S.mu, .25, 1); await wait(1500); E.classList.add('board'); S.play('gust', .9); S.play('school', .9, .8); S.play('end', .5, 7); S.to(S.wind, 0, 1.5); await sand.clear(3200); $('#boardtxt').textContent = T.board; await wait(6500); const b = el('button', 'btn', T.again); b.id = 'again'; b.type = 'button'; b.onclick = () => { scrollTo(0, 0); location.reload(); }; E.append(b); }
 
-addEventListener('resize', () => { Q.draw(); register.place && register.place(); });
+addEventListener('resize', () => { if (cv.hidden && mode !== 'dig') return; if (Q.id && Q.wide !== wide()) { const turned = Q.lean === 1; Q.load(Q.id); if (turned) { Q.lean = 1; Q.film.open0().then(() => { Q.film.leaned(); Q.ask(); }); } } if (!cv.hidden) { Q.size(); Q.draw(); } register.place && register.place(); });
 /* ---- opening */
 (async () => { history.scrollRestoration = 'manual'; scrollTo(0, 0); label(); hint.textContent = T.hint; const L = $('#open .lines'); T.open.forEach(t => L.append(el('p', '', t))); await Promise.all([put(FINDS[0].id, -.24), document.fonts.load('800 40px Piazzolla', '3027'), document.fonts.load('600 20px Caveat', 'қ')]);
   sand.enabled = false; sand.start(); await wait(700); await sand.drawText('3027', '800 1em Piazzolla', {ms: calm ? 0 : 1800, width: wide() ? .34 : .82, y: wide() ? .4 : .3, depth: .3}); for (const p of L.children) { p.classList.add('on'); await wait(1500); }

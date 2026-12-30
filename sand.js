@@ -21,7 +21,7 @@ const N = 320, TILE = 16, TN = N / TILE, MARGIN = .16;      // grid, tiles
 const DEPTH = .05;                                          // thickness of the cover in picture widths
 const SUNX = -.718, SUNY = -.696, SINE = .4226, COSE = .9063, RISE = .424;   // toward the sun in the picture (camera tilt included), height gained per length
 const REPOSE = .6745 / N / DEPTH;                           // tan 34 degrees as level difference between neighbours
-const WINDX = .76, WINDY = .65;
+const WINDX = .76, WINDY = .65, GO = .16;                   // GO = width of the front of the last wind
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
@@ -62,6 +62,7 @@ class Field {
     const T = new Float32Array(N * N);                                       // floor = lowest of 5 x 5, so that no thread of sand stays at the foot of the find
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let m = 9; for (let i = -2; i < 3; i++) m = Math.min(m, G[y * N + clamp(x + i, 0, N - 1)]); T[y * N + x] = m; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let m = 9; for (let i = -2; i < 3; i++) m = Math.min(m, T[clamp(y + i, 0, N - 1) * N + x]); F[y * N + x] = m - MARGIN; }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) H[(y * n + x) * 4 + 3] = F[Math.min(N - 1, (y + .5) / k | 0) * N + Math.min(N - 1, (x + .5) / k | 0)];      // for the last wind, which the graphics chip does alone
   }
   touchBox(x0, y0, x1, y1) { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(N, x1); y1 = Math.min(N, y1); const b = this.box; this.box = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; }
   wake(x0, y0, x1, y1, n = 6) { for (let y = Math.max(0, y0 / TILE | 0); y <= Math.min(TN - 1, y1 / TILE | 0); y++) for (let x = Math.max(0, x0 / TILE | 0); x <= Math.min(TN - 1, x1 / TILE | 0); x++) { const i = y * TN + x; if (this.act[i] < n) this.act[i] = n; } }
@@ -126,6 +127,9 @@ class Field {
   progress() { const {S, G, M, view: [a, b, c, d]} = this; let n = 0, f = 0; for (let y = b; y < d; y++) for (let i = y * N + a, e = y * N + c; i < e; i++) if (M[i]) { n++; if (S[i] < G[i] - .02) f++; } return n ? f / n : 0; }
 }
 
+const levels = f => ({hi: f.hi, hn: f.hn, real: f.real, G: f.G, F: f.F, M: f.M});
+if (typeof document === 'undefined') { let f; onmessage = e => { f = new Field(); f.ground(...e.data); const g = levels(f); postMessage(g, [g.hi.buffer, g.G.buffer, g.F.buffer, g.M.buffer]); }; }
+
 /* ---------------------------------------------------------------- shaders */
 const VERT = `#version 300 es
 void main(){ gl_Position = vec4(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1., 0., 1.); }`;
@@ -135,32 +139,35 @@ precision highp float; precision highp sampler2D; out vec4 o;
 #define ZS ${DEPTH}
 #define MARGIN ${MARGIN}
 const vec2 SD = vec2(${SUNX},${SUNY}); const float RISE=${RISE};
-uniform sampler2D uF,uH; uniform vec3 uReal;`;            // uReal: usual ground, top of the find, height scale in picture widths
+uniform sampler2D uF,uH; uniform vec3 uReal; uniform float uGo;
+/* last wind: uF.a = when it reaches a place, uH.a = floor of the sand */
+float gone(float at){ float q=clamp((uGo-at)/${GO},0.,1.); return q*q*(3.-2.*q); }`;            // uReal: usual ground, top of the find, height scale in picture widths
 /* shadows and closeness, small picture, only when the sand changed: r = shadow of the find, g = shadow of sand, b = how enclosed */
 const SHADE = HEAD + `
 uniform float uSize;
-float top(vec2 q,out bool sand){ float s=1.+textureLod(uF,q,0.).r, g=textureLod(uH,q,0.).r; sand=s>g; return max(s,g); }
+float top(vec2 q,out bool sand){ vec4 f=textureLod(uF,q,0.), h=textureLod(uH,q,0.); float s=1.+f.r, g=h.r; if(uGo>-5.) s=mix(s,h.a,gone(f.a)); sand=s>g; return max(s,g); }
 void main(){
   vec2 uv=gl_FragCoord.xy/uSize; bool sand,b; float h0=top(uv,sand); vec4 H=textureLod(uH,uv,0.);
   float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))), sh=0., fs=0.;
   for(int i=0;i<16;i++){ float t=.004+.15*pow((float(i)+j)/16.,1.4); vec2 q=uv+SD*t; float h=top(q,b); if(b){ float ray=h0*ZS+t*RISE; sh=max(sh,smoothstep(0.,.0016+t*.05,h*ZS-ray)); } }
   float lev=uReal.x+(uReal.y-uReal.x)*clamp((h0-.2)/.66,0.,1.25), r0=(sand?lev:H.g)*uReal.z, far=max(0.,(uReal.y*1.04*uReal.z-r0)/RISE);
-  if(far>.004) for(int i=0;i<22;i++){ float t=.006+far*(float(i)+j)/22.; vec2 q=uv+SD*t; vec4 g=textureLod(uH,q,0.); float s=1.+textureLod(uF,q,0.).r; if(g.b>.4&&g.r>s) fs=max(fs,smoothstep(0.,.004+t*.04,g.g*uReal.z-(r0+t*RISE))); }
+  if(far>.004) for(int i=0;i<22;i++){ float t=.006+far*(float(i)+j)/22.; vec2 q=uv+SD*t; vec4 g=textureLod(uH,q,0.), f=textureLod(uF,q,0.); float s=1.+f.r; if(uGo>-5.) s=mix(s,g.a,gone(f.a)); if(g.b>.4&&g.r>s) fs=max(fs,smoothstep(0.,.004+t*.04,g.g*uReal.z-(r0+t*RISE))); }
   float ao=0.; for(int i=0;i<12;i++){ float a=float(i)*2.4+j*6.28, r=.006+.0022*float(i); float h=top(uv+vec2(cos(a),sin(a))*r,b); if(b||sand) ao+=clamp((h-h0)*ZS/r-.12,0.,1.); }
   o=vec4(fs,sh,ao/12.,1.); }`;
 const MAIN = HEAD + `
 uniform sampler2D uDig,uCover,uShade,uGrain,uTone; uniform vec2 uOff,uScale; uniform float uTime,uClean; uniform vec4 uVeil; uniform vec3 uFront; uniform float uPx;
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
 /* biquadratic spline: smooth value and smooth slope from 9 texels */
-vec4 field(vec2 uv,out vec2 g){ vec2 p=uv*N, c=floor(p), f=p-c; ivec2 b=ivec2(c), m=ivec2(N)-1; vec3 wx=vec3(.5*(1.-f.x)*(1.-f.x),0.,.5*f.x*f.x), wy=vec3(.5*(1.-f.y)*(1.-f.y),0.,.5*f.y*f.y); wx.y=1.-wx.x-wx.z; wy.y=1.-wy.x-wy.z;
+vec4 field(vec2 uv,out vec2 g,out vec2 ga){ ga=vec2(0.); vec2 p=uv*N, c=floor(p), f=p-c; ivec2 b=ivec2(c), m=ivec2(N)-1; vec3 wx=vec3(.5*(1.-f.x)*(1.-f.x),0.,.5*f.x*f.x), wy=vec3(.5*(1.-f.y)*(1.-f.y),0.,.5*f.y*f.y); wx.y=1.-wx.x-wx.z; wy.y=1.-wy.x-wy.z;
   vec3 dx=vec3(f.x-1.,1.-2.*f.x,f.x), dy=vec3(f.y-1.,1.-2.*f.y,f.y); vec4 s=vec4(0.); g=vec2(0.);
-  for(int y=0;y<3;y++) for(int x=0;x<3;x++){ vec4 t=texelFetch(uF,clamp(b+ivec2(x-1,y-1),ivec2(0),m),0); s+=t*wx[x]*wy[y]; g+=t.r*vec2(dx[x]*wy[y],wx[x]*dy[y]); } g*=N; return s; }
+  for(int y=0;y<3;y++) for(int x=0;x<3;x++){ vec4 t=texelFetch(uF,clamp(b+ivec2(x-1,y-1),ivec2(0),m),0); s+=t*wx[x]*wy[y]; vec2 q=vec2(dx[x]*wy[y],wx[x]*dy[y]); g+=t.r*q; ga+=t.a*q; } g*=N; ga*=N; return s; }
 void main(){
   vec2 uv=uOff+gl_FragCoord.xy*uScale; uv.y=1.-uv.y;
   vec3 dig=texture(uDig,uv,-.6).rgb, col=dig;
   vec4 gr=texture(uGrain,uv*5.), g2=texture(uGrain,uv.yx*1.37+.31); vec3 tone=texture(uTone,uv).rgb;
   if(uClean<.5){
-    vec2 gd; vec4 f=field(uv,gd); vec4 H=texture(uH,uv); float lev=1.+f.r, d=lev-H.r;
+    vec2 gd,ga; vec4 f=field(uv,gd,ga); vec4 H=texture(uH,uv);
+    if(uGo>-5.){ float q=clamp((uGo-f.a)/${GO},0.,1.), c=q*q*(3.-2.*q); gd=gd*(1.-c)-(H.a-1.-f.r)*6.*q*(1.-q)/${GO}*ga; f.r=mix(f.r,H.a-1.,c); f.b=max(f.b,min(1.,q*4.)); f.g*=1.-c; } float lev=1.+f.r, d=lev-H.r;
     vec2 wob=(gr.rg-.5)*.004; vec2 so=uv+wob*step(.001,f.b); vec4 sh=.25*(texture(uShade,so+vec2(.0031,.0013))+texture(uShade,so+vec2(-.0013,.0031))+texture(uShade,so-vec2(.0031,.0013))+texture(uShade,so-vec2(-.0013,.0031)));
     float edge=d+(gr.b-.5)*.13+(g2.b-.5)*.09, a=smoothstep(-.02,.02,edge)*step(1e-4,d+MARGIN*.6);
     /* what is left on the find: single grains and a thin film, gone when the level reaches its floor */
@@ -225,7 +232,7 @@ class GLView {
   use(name) { const gl = this.gl, t = this.tex[name]; gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t); }
   build() {
     const gl = this.gl; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.disable(gl.DITHER);
-    this.main = this.prog(VERT, MAIN, 'uF uH uReal uDig uCover uShade uGrain uTone uOff uScale uTime uClean uVeil uFront uPx'); this.shade = this.prog(VERT, SHADE, 'uF uH uReal uSize'); this.dots = this.prog(PV, PF, 'uOff uScale uRes uPx uPass uGrain uCol');
+    this.main = this.prog(VERT, MAIN, 'uF uH uReal uGo uDig uCover uShade uGrain uTone uOff uScale uTime uClean uVeil uFront uPx'); this.shade = this.prog(VERT, SHADE, 'uF uH uReal uGo uSize'); this.dots = this.prog(PV, PF, 'uOff uScale uRes uPx uPass uGrain uCol');
     this.texture('uF', 0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.FLOAT, null); this.texture('uH', 1); this.texture('uDig', 2, true); this.texture('uCover', 3, true);
     this.size = 384; this.texture('uShade', 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.size, this.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); this.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex.uShade, 0);
     this.texture('uGrain', 5, true, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.gr || (this.gr = grains())); gl.generateMipmap(gl.TEXTURE_2D); this.texture('uTone', 6);
@@ -241,12 +248,12 @@ class GLView {
   draw(f, s) {
     const gl = this.gl, c = this.c; if (gl.isContextLost()) return; gl.disable(gl.BLEND); gl.bindVertexArray(this.none);
     if (f.box) {
-      const [x0, y0, x1, y1] = f.box, u = this.up, w = x1 - x0; let k = 0; for (let y = y0; y < y1; y++) for (let i = y * N + x0, e = i + w; i < e; i++) { u[k] = f.S[i] - 1; u[k + 1] = f.W[i]; u[k + 2] = f.B[i]; k += 4; }
+      const [x0, y0, x1, y1] = f.box, u = this.up, w = x1 - x0; let k = 0; for (let y = y0; y < y1; y++) for (let i = y * N + x0, e = i + w; i < e; i++) { u[k] = f.S[i] - 1; u[k + 1] = f.W[i]; u[k + 2] = f.B[i]; u[k + 3] = f.at ? f.at[i] : 9; k += 4; }
       this.use('uF'); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, u); f.box = null;
     }
-    if (f.shape && !s.clean) { f.shape = false; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.size, this.size); gl.useProgram(this.shade.p); gl.uniform1f(this.shade.uSize, this.size); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (f.shape && !s.clean) { f.shape = false; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.size, this.size); gl.useProgram(this.shade.p); gl.uniform1f(this.shade.uSize, this.size); gl.uniform1f(this.shade.uGo, s.go ?? -9); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, c.width, c.height); const m = Math.max(c.width, c.height), sc = 1 / m, ox = .5 - c.width / 2 * sc, oy = .5 - c.height / 2 * sc, p = this.main;
-    gl.useProgram(p.p); gl.uniform2f(p.uOff, ox, oy); gl.uniform2f(p.uScale, sc, sc); gl.uniform1f(p.uTime, s.time); gl.uniform1f(p.uClean, s.clean ? 1 : 0); gl.uniform4f(p.uVeil, s.veil, 0, 0, 0); gl.uniform3f(p.uFront, s.front[0], s.front[1], s.front[2]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(p.p); gl.uniform2f(p.uOff, ox, oy); gl.uniform2f(p.uScale, sc, sc); gl.uniform1f(p.uTime, s.time); gl.uniform1f(p.uGo, s.go ?? -9); gl.uniform1f(p.uClean, s.clean ? 1 : 0); gl.uniform4f(p.uVeil, s.veil, 0, 0, 0); gl.uniform3f(p.uFront, s.front[0], s.front[1], s.front[2]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     const P = s.air; if (P.n + P.m) {
       const d = this.dots; gl.useProgram(d.p); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); const n = P.fill(); gl.bufferSubData(gl.ARRAY_BUFFER, 0, P.buf, 0, n * 8); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform2f(d.uOff, ox, oy); gl.uniform2f(d.uScale, sc, sc); gl.uniform2f(d.uRes, c.width, c.height); gl.uniform1f(d.uPx, m); gl.uniform3f(d.uCol, ...this.tint);
@@ -316,7 +323,18 @@ export class Sand {
   onProgress(f) { this.cbP.push(f); return this; }
   onStroke(f) { this.cbS.push(f); return this; }
 
+  /* everything that takes thinking for the next find, done ahead and beside the page (in a worker) while the reader looks at this one */
+  prepare(o) { const k = o.dig + o.height; if (this.next?.k === k) return this.next.p; const p = this.think(o); this.next = {k, p}; p.catch(() => { this.next = null; }); return p; }
+  async think({dig, height, poke = 0}) {
+    const blob = async s => (await fetch(s).then(r => { if (!r.ok) throw Error('sand: ' + r.status + ' ' + s); return r; })).blob(), [a, h] = await Promise.all([blob(dig), blob(height)]), [pic, hp] = await Promise.all([this.bitmap(a), this.bitmap(h)]);
+    const n = hp.width, px = this.read(hp, n), R = new Float32Array(n * n), M = new Float32Array(n * n); for (let i = 0; i < n * n; i++) { R[i] = px[i * 4] / 255; M[i] = px[i * 4 + 1] / 255; } if (hp.close) hp.close();
+    const job = [R, M, px[(n * (n >> 1) + (n >> 1)) * 4 + 2] / 255, n, clamp(poke, -.3, .3)]; let g;
+    try { const w = this.worker ||= new Worker(import.meta.url, {type: 'module'}); g = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = no; setTimeout(no, 8000); w.postMessage(job); }); } catch (e) { const f = new Field(); f.ground(...job); g = levels(f); }
+    return {blob: a, pic, g};
+  }
   async load({dig, cover, height, poke = 0}) {
+    if (this.next && typeof dig === 'string' && this.next.k === dig + height && this.src && !cover) { const my = this.loading = (this.loading || 0) + 1; let d; try { d = await this.next.p; } catch {} this.next = null; if (my !== this.loading) return;
+      if (d) { this.src.dig = d.blob; this.cancel(); Object.assign(this.field, d.g); this.field.reset(); this.st.clean = false; this.st.air.n = this.st.air.m = 0; this.done = -1; this.view.pictures({dig: d.pic}, this.field); if (this.mode === 'webgl2') d.pic.close?.(); this.ready = true; this.kick(); return this; } }
     const blob = async s => s instanceof Blob ? s : (await fetch(s).then(r => { if (!r.ok) throw Error('sand: ' + r.status + ' ' + s); return r; })).blob(), my = this.loading = (this.loading || 0) + 1;
     const [a, b, h] = await Promise.all([blob(dig), cover ? blob(cover) : this.src && this.src.cover, blob(height)]); const hp = await this.bitmap(h); if (my !== this.loading) return;
     this.src = {dig: a, cover: b}; const n = hp.width, px = this.read(hp, n), R = new Float32Array(n * n), M = new Float32Array(n * n); for (let i = 0; i < n * n; i++) { R[i] = px[i * 4] / 255; M[i] = px[i * 4 + 1] / 255; }
@@ -341,8 +359,8 @@ export class Sand {
   }
   start() { this.on = true; this.last = 0; this.kick(); }
   stop() { this.on = false; cancelAnimationFrame(this.raf); this.raf = 0; clearTimeout(this.nap); }
-  destroy() { this.stop(); this.cancel(); this.off.forEach(f => f()); this.ro && this.ro.disconnect(); this.view.free(); this.cbP = []; this.cbS = []; }
-  cancel() { const j = this.job; this.job = null; this.st.front[2] = 0; if (j) j.end(); }
+  destroy() { this.stop(); this.cancel(); this.worker?.terminate(); this.off.forEach(f => f()); this.ro && this.ro.disconnect(); this.view.free(); this.cbP = []; this.cbS = []; }
+  cancel() { const j = this.job; this.job = null; this.st.front[2] = 0; this.st.go = -9; if (this.field.at) { this.field.at = null; this.field.touchBox(0, 0, N, N); } if (j) j.end(); }
   kick() { if (!this.on || this.raf) return; clearTimeout(this.nap); this.raf = requestAnimationFrame(t => { this.raf = 0; this.frame(t); }); }
 
   touch(id, x, y, down, pressure = .5) {
@@ -372,15 +390,15 @@ export class Sand {
   }
 
   clear(ms = 1600) {
-    if (this.st.clean) return Promise.resolve(); this.cancel(); const f = this.field, [x0, y0, x1, y1] = f.view, w = .16, a = x0 / N * WINDX + y0 / N * WINDY, b = x1 / N * WINDX + y1 / N * WINDY, S0 = f.S.slice(), hold = new Float32Array(N * N), nz = lumps(256, 32, 9), at = (p, q) => { const i = Math.floor(p), j = Math.floor(q), u = p - i, v = q - j, g = (a, b) => nz[(b & 255) * 256 + (a & 255)]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+    if (this.st.clean) return Promise.resolve(); this.cancel(); const f = this.field, [x0, y0, x1, y1] = f.view, w = GO, a = x0 / N * WINDX + y0 / N * WINDY, b = x1 / N * WINDX + y1 / N * WINDY, S0 = f.S.slice(), hold = new Float32Array(N * N), nz = lumps(256, 32, 9), at = (p, q) => { const i = Math.floor(p), j = Math.floor(q), u = p - i, v = q - j, g = (a, b) => nz[(b & 255) * 256 + (a & 255)]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * WINDX + y / N * WINDY, v = (y / N * WINDX - x / N * WINDY) + 1, n = at(u * 22, v * 52) * .7 + at(u * 60 + 40, v * 120) * .3; hold[y * N + x] = u + (n - .5) * .24 + Math.max(0, f.G[y * N + x] - .3) * -.03; }
-    f.act.fill(0); if (this.calm) ms = Math.min(ms, 900);
-    return new Promise(ok => { this.job = {t: 0, block: true, end: ok, run: dt => {
+    f.act.fill(0); if (this.calm) ms = Math.min(ms, 900); const chip = this.mode === 'webgl2'; if (chip) { f.at = hold; f.touchBox(0, 0, N, N); }
+    return new Promise(ok => { this.job = {t: 0, n: 0, block: true, end: ok, run: dt => {
       const j = this.job; j.t += dt * 1000; const k = clamp(j.t / ms), e = k * (1.25 - .25 * k), pos = a - .1 + (b - a + w + .2) * e, {S, F, B, W, G} = f, air = this.st.air;
-      for (let i = 0; i < N * N; i++) { const q = (pos - hold[i]) / w; if (q <= 0) continue; const c = q >= 1 ? 1 : q * q * (3 - 2 * q); S[i] = S0[i] + (F[i] - S0[i]) * c; B[i] = Math.max(B[i], Math.min(1, q * 4)); W[i] *= .9; }
-      f.touchBox(0, 0, N, N); f.shape = true; this.st.front = [pos - w * .3, .12, (this.calm ? .2 : .62) * smooth(0, .12, k) * (1 - smooth(.8, 1, k))];
+      if (chip) this.st.go = pos; else for (let i = 0; i < N * N; i++) { const q = (pos - hold[i]) / w; if (q <= 0) continue; const c = q >= 1 ? 1 : q * q * (3 - 2 * q); S[i] = S0[i] + (F[i] - S0[i]) * c; B[i] = Math.max(B[i], Math.min(1, q * 4)); W[i] *= .9; }
+      if (!chip) f.touchBox(0, 0, N, N); f.shape = j.n++ % 2 === 0; this.st.front = [pos - w * .3, .12, (this.calm ? .2 : .62) * smooth(0, .12, k) * (1 - smooth(.8, 1, k))];
       for (let i = 0; i < (this.calm ? 0 : 14); i++) { const X = (x0 + Math.random() * (x1 - x0)) / N, Y = (pos - w * .4 - X * WINDX) / WINDY, c = (Y * N | 0) * N + (X * N | 0); if (Y > y0 / N && Y < y1 / N && S[c] > G[c]) { const v = .35 + Math.random() * .4; air.grain(X, Y, WINDX * v, WINDY * v, .04 + Math.random() * .07, .0016 + .0024 * Math.pow(Math.random(), 3)); } }
-      this.blow = .75; if (k >= 1) { f.S.set(F); f.W.fill(0); f.wet.fill(0); f.touchBox(0, 0, N, N); this.st.clean = true; this.st.front[2] = 0; this.job = null; ok(); }
+      this.blow = .75; if (k >= 1) { f.S.set(F); f.W.fill(0); f.wet.fill(0); f.at = null; this.st.go = -9; f.touchBox(0, 0, N, N); this.st.clean = true; this.st.front[2] = 0; this.job = null; ok(); }
     }}; this.kick(); });
   }
 
@@ -412,8 +430,8 @@ export class Sand {
   tell() { const p = this.st.clean ? 1 : this.field.progress(); if (Math.abs(p - this.done) > 1e-4) { this.done = p; for (const c of this.cbP) c(p); } }
   /* frames too slow: fewer pixels; if that does not help (a phone that caps at 30), back to where it was */
   speed(gap) {
-    if (this.o.fixed || gap > 200) return; this.sum = (this.sum || 0) + gap; this.slowN = (this.slowN || 0) + 1; if (this.slowN < 14) return; const ms = this.sum / this.slowN; this.sum = this.slowN = 0; if (this.hold > 0) { this.hold--; return; }
+    if (this.o.fixed || gap > 200 || this.job) return; this.sum = (this.sum || 0) + gap; this.slowN = (this.slowN || 0) + 1; if (this.slowN < 14) return; const ms = this.sum / this.slowN; this.sum = this.slowN = 0; if (this.hold > 0) { this.hold--; return; }
     if (this.try) { if (ms > this.try.ms * .88) { this.q = this.try.q; this.hold = 1e9; this.try = null; this.resize(); return; } this.try = null; }
-    if (ms > 22 && this.q > .45) { this.try = {ms, q: this.q}; this.q = Math.max(.42, this.q * (ms > 34 ? .7 : .82)); this.hold = 1; this.resize(); }
+    if (ms > 26 && this.q > .8) { this.try = {ms, q: this.q}; this.q = .8; this.hold = 1; this.resize(); }
   }
 }
