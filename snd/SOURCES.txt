@@ -1,0 +1,113 @@
+Sounds of this page
+
+Everything is made from real recordings. Each file was cut and mixed for this page:
+the recordings were shortened, filtered, cleaned, slowed down or sped up, layered and levelled,
+and some got a light room echo. Nothing here was generated.
+
+Licences: CC0 1.0 (public domain) https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+The recordings from freesound.org were reached through two collections:
+FSD50K (E. Fonseca and others, Music Technology Group, Universitat Pompeu Fabra, https://zenodo.org/records/4060432)
+and ESC-50 (Karol J. Piczak, https://github.com/karolpiczak/ESC-50). Only clips whose own licence is CC0 or CC BY were taken.
+
+wind.mp3  (evening wind over the steppe (loop))
+cut and mixed for this page from:
+  "Vent - wind (1).wav" by Glaneur de sons, https://freesound.org/s/104952/, CC BY 3.0
+  "Wind, Soft. Crickets.wav" by Leandros.Ntounis, https://freesound.org/s/163607/, CC BY 3.0
+  "reed-grass in wind 02.wav" by klankbeeld, https://freesound.org/s/323629/, CC BY 3.0
+  "WindBlowing.wav" by ciaranm758, https://freesound.org/s/422859/, CC0 1.0
+
+brush1.mp3  (brush stroke)
+cut and mixed for this page from:
+  "sand paper.wav" by 14FPanskaPavlik_Filip, https://freesound.org/s/420061/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+brush2.mp3  (brush stroke)
+cut and mixed for this page from:
+  "sand paper.wav" by 14FPanskaPavlik_Filip, https://freesound.org/s/420061/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+brush3.mp3  (brush stroke)
+cut and mixed for this page from:
+  "sand paper.wav" by 14FPanskaPavlik_Filip, https://freesound.org/s/420061/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+brush4.mp3  (brush stroke)
+cut and mixed for this page from:
+  "sand paper.wav" by 14FPanskaPavlik_Filip, https://freesound.org/s/420061/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+brushloop.mp3  (brushing sand (loop))
+cut and mixed for this page from:
+  Versilian Community Sample Library: Membranophones / Other Membranophones / Ocean Drum, by Versilian Studios and contributors, https://github.com/sgossner/VCSL, CC0 1.0
+  "sand paper.wav" by 14FPanskaPavlik_Filip, https://freesound.org/s/420061/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+gust.mp3  (gust that carries the sand away)
+cut and mixed for this page from:
+  "reed-grass in wind 02.wav" by klankbeeld, https://freesound.org/s/323629/, CC BY 3.0
+  "14_sand_paper.wav" by 14F_Panska_Dittrichova_Diana, https://freesound.org/s/420117/, CC0 1.0
+  "WindBlowing.wav" by ciaranm758, https://freesound.org/s/422859/, CC0 1.0
+  "Boots gravel wind" by Vortichez, https://freesound.org/s/432686/, CC0 1.0
+
+bowl.mp3  (the bowl)
+cut and mixed for this page from:
+  "ceramicCups3.wav" by kikuchiyo, https://freesound.org/s/214191/, CC0 1.0
+  "Glass Bowl 1" by kwahmah_02, https://freesound.org/s/274751/, CC BY 3.0
+
+sabre.mp3  (the sabre)
+cut and mixed for this page from:
+  "knives_axes_swords_ring_effect.wav" by mshahen, https://freesound.org/s/267547/, CC BY 3.0
+  "Drawing a sword" by Denys, https://freesound.org/s/394338/, CC0 1.0
+
+clock.mp3  (the clock)
+cut and mixed for this page from:
+  "mantelclock.wav" by photog123, https://freesound.org/s/198965/, CC0 1.0
+
+gramophone.mp3  (the gramophone: a few notes of our own, played from recorded violin and piano notes under the crackle of a real record)
+cut and mixed for this page from:
+  VSCO 2 Community Edition: Keys / Upright Piano, by Versilian Studios and contributors, https://github.com/sgossner/VSCO-2-CE, CC0 1.0
+  VSCO 2 Community Edition: Strings / Solo Violin / Arco Vib, by Versilian Studios and contributors, https://github.com/sgossner/VSCO-2-CE, CC0 1.0
+  "vinyl - out 01.wav" by Anthousai, https://freesound.org/s/398816/, CC0 1.0
+  "vinyl - out 05.wav" by Anthousai, https://freesound.org/s/398817/, CC0 1.0
+
+balbal.mp3  (the stone figure)
+cut and mixed for this page from:
+  VSCO 2 Community Edition: Miscellania Raw / Misc 1, by Versilian Studios and contributors, https://github.com/sgossner/VSCO-2-CE, CC0 1.0
+  VSCO 2 Community Edition: Percussion, by Versilian Studios and contributors, https://github.com/sgossner/VSCO-2-CE, CC0 1.0
+  "Tiny Hammer on Stone.wav" by meggiepie, https://freesound.org/s/389692/, CC0 1.0
+
+city.mp3  (the tiny town)
+cut and mixed for this page from:
+  "Birds of the Weerribben-1.aiff" by ducksingel, https://freesound.org/s/155577/, CC BY 3.0
+  "cock crows near and far .mp3" by soundmary, https://freesound.org/s/194930/, CC BY 3.0
+  "distant_dog.wav" by Heigh-hoo, https://freesound.org/s/54545/, CC0 1.0
+
+paper.mp3  (paper of the register)
+cut and mixed for this page from:
+  "PageRustle" by Tomoyo Ichijouji, https://freesound.org/s/211246/, CC0 1.0
+
+pen.mp3  (a pen writes and underlines)
+cut and mixed for this page from:
+  "Pencil Scribbles.m4a" by chancelombardo, https://freesound.org/s/412155/, CC0 1.0
+  "Underlining Stroke on Paper" by zembacraftworks, https://freesound.org/s/428338/, CC0 1.0
+
+bell.mp3  (school bell, by hand)
+cut and mixed for this page from:
+  "Sonic Snaps_GPSUK_old bell.wav" by thecityrings, https://freesound.org/s/151930/, CC BY 3.0
+
+bell2.mp3  (school bell, electric (spare))
+cut and mixed for this page from:
+  "bell.wav" by mystiscool, https://freesound.org/s/7056/, CC BY 3.0
+
+school.mp3  (children's voices)
+cut and mixed for this page from:
+  "swings.aif" by Corsica_S, https://freesound.org/s/15356/, CC BY 3.0
+  "children1.mp3" by yacou, https://freesound.org/s/190894/, CC0 1.0
+  "Sound inside school.wav" by PaSoul, https://freesound.org/s/341509/, CC0 1.0
+  "ahaha.wav" by yacou, https://freesound.org/s/36938/, CC0 1.0
+
+end.mp3  (closing music: our own melody, played note by note from a recorded strumstick (a small three-string lute) and cellos)
+cut and mixed for this page from:
+  Versilian Community Sample Library: Chordophones / Composite Chordophones / Strumstick / Finger, by Versilian Studios and contributors, https://github.com/sgossner/VCSL, CC0 1.0
+  VSCO 2 Community Edition: Strings / Cello Section / susvib, by Versilian Studios and contributors, https://github.com/sgossner/VSCO-2-CE, CC0 1.0
