@@ -1,6 +1,6 @@
 import {Sand} from './sand.js?v=2';
 import {T, FINDS, PHRASE} from './text.js?v=2';
-import {Film} from './film.js?v=2';
+import {Film} from './film.js?v=3';
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const wait = ms => new Promise(r => setTimeout(r, ms)), clamp = (x, a, b) => x < a ? a : x > b ? b : x, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const stage = $('#stage'), cv = $('#seq'), cx = cv.getContext('2d'), card = $('#card'), diary = $('#diary'), hint = $('#hint');
@@ -22,12 +22,12 @@ document.addEventListener('visibilitychange', () => { if (S.ac) document.hidden 
 /* ---- the camera: leans in, then turns round the find. Films with both cuts, tall for phones and wide for PCs, see film.js */
 const LEAN = 1600, TURN = 360, UNIT = 1600 / 4.7;                                                             // UNIT = film pixels for the radius of the find when leaned in
 const Q = {id: null, film: null, f: 0, lean: 0, vel: 0,
-  load(id) { if (Q.id === id && Q.wide === wide()) return; Q.film?.close(); Q.id = id; Q.wide = wide(); Q.f = Q.lean = Q.vel = 0; Q.film = new Film(id, Q.wide); Q.film.onpic = () => { if (mode !== 'dig' && Q.lean === 1) Q.ask(); }; },
+  load(id) { if (Q.id === id && Q.wide === wide()) return; Q.film?.close(); Q.id = id; Q.wide = wide(); Q.f = Q.lean = Q.vel = 0; Q.calm = false; Q.film = new Film(id, Q.wide); Q.film.onpic = () => { if (mode !== 'dig' && Q.lean === 1) Q.ask(); }; },
   ready() { return Q.film.ready(); },
   size() { Q.W = stage.clientWidth; Q.H = stage.clientHeight; Q.ch = card.offsetHeight; Q.cw = card.offsetWidth; const d = Math.min(devicePixelRatio || 1, 2), pw = Math.round(Q.W * d), ph = Math.round(Q.H * d); Q.d = d; if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; } cx.setTransform(d, 0, 0, d, 0, 0); cx.imageSmoothingQuality = 'high'; },
   room() { return wide() ? [Q.W - Q.cw, Q.H] : [Q.W, Q.H - Q.ch + 8]; },
   ask() { if (!Q.raf) Q.raf = requestAnimationFrame(() => { Q.raf = 0; Q.draw(); }); },
-  draw() { const F = Q.film; if (!F?.m || cv.hidden) return; if (Q.lean === 1) F.look(Q.f, Q.vel); const g = Q.lean < 1 ? F.leanAt(Q.lean) : F.turnAt(Q.f); if (!g) return;
+  draw() { const F = Q.film; if (!F?.m || cv.hidden) return; if (Q.lean === 1) Q.calm ? F.drift(Q.f, Q.vel) : F.look(Q.f, Q.vel); const g = Q.lean < 1 ? F.leanAt(Q.lean) : F.turnAt(); if (!g) return;
     const {W, H} = Q, k = F.k, e = k * k * (3 - 2 * k), [rw, rh] = Q.room(), w = F.w, h = F.h;
     let tx = 800 - 350 * e, ty = 800 - 320 * e; const side = F.old ? 720 : 1600, unit = F.old ? 720 / 2.75 : UNIT; if (F.old) tx = ty = .5; else if (Q.wide) { tx /= w; ty = (ty - Math.round(ty - 450)) / h; } else { ty /= h; tx = (tx - Math.round(tx - 450)) / w; }                    // where the find is in the film picture (cut out of 1600 x 1600)
     const s0 = Math.max(W, H) / side, s1 = (wide() ? Math.max(rw, rh) / 2.75 : W / 2.4) / unit, x = W / 2 + (Math.min(rw / 2, s1 * (Q.wide && !F.old ? 450 : w / 2)) - W / 2) * e, y = H / 2 + (Math.min(rh / 2, s1 * (Q.wide || F.old ? h / 2 : 480)) - H / 2) * e;
@@ -37,12 +37,14 @@ const Q = {id: null, film: null, f: 0, lean: 0, vel: 0,
   wipe(ms) { return new Promise(r => { const t0 = performance.now(), {W, H} = Q, L = (W + H) / 2, f = t => { const k = clamp((t - t0) / ms, 0, 1), p = k * 1.5 - .5, g = cx.createLinearGradient(p * L, p * L, (p + .5) * L, (p + .5) * L); Q.draw(); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); cx.globalCompositeOperation = 'destination-out'; cx.fillStyle = g; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); },
   leanIn(ms) { return new Promise(r => { Q.size(); if (calm) { Q.lean = 1; Q.film.leaned(); Q.draw(); return r(); } Q.film.play(); const t0 = performance.now(), f = t => { Q.lean = clamp((t - t0) / ms, 0, 1); if (Q.lean === 1) Q.film.leaned(); Q.draw(); Q.lean < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); },
   spin() { if (Q.run) return; const f = () => { Q.run = 0; if (Q.held || mode !== 'look') return; Q.f += Q.vel; Q.vel *= .95; if (Math.abs(Q.vel) < .08) Q.vel = 0; Q.draw(); if (Q.vel) Q.run = requestAnimationFrame(f); }; Q.run = requestAnimationFrame(f); },
-  sway() { if (calm) return; const t0 = performance.now(), id = Q.id; let was = 0; const f = t => { const k = (t - t0) / 3200; if (Q.touched || Q.id !== id || mode !== 'look') return; Q.f = k >= 1 ? 0 : 26 * Math.sin(k * Math.PI * 2) * Math.sin(k * Math.PI); Q.vel = Q.f - was; was = Q.f; if (k >= 1) Q.vel = 0; Q.draw(); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }};
+/* while she reads: a slow drift, 5 degrees to each side in 18 seconds, twice, with a long soft start and end. A touch stops it where it is */
+  sway() { if (calm || !Q.film.slow) return; const id = Q.id, P = 18, soft = k => k * k * (3 - 2 * k); let t0 = 0, was = 0, li = null; Q.calm = true;
+    const f = t => { if (Q.touched || Q.id !== id || mode !== 'look') { Q.calm = false; return; } t0 ||= t; const s = (t - t0) / 1000; Q.f = -5 * Math.sin(s / P * Math.PI * 2) * soft(clamp(s / 7, 0, 1)) * soft(clamp((2 * P - s) / 7, 0, 1)); Q.vel = Q.f - was; was = Q.f; const i = Math.round(Q.f * 10); if (i !== li) { li = i; Q.draw(); } if (s < 2 * P) requestAnimationFrame(f); else { Q.f = Q.vel = 0; Q.draw(); } }; requestAnimationFrame(f); }};
 { let x0 = 0, f0 = 0, lx = 0, lt = 0; const px = () => 225 / Math.min(stage.clientWidth, 900);                  // one swipe over the screen = 225 degrees
-  cv.addEventListener('pointerdown', e => { if (mode !== 'look') return; Q.held = Q.touched = true; cv.setPointerCapture(e.pointerId); x0 = lx = e.clientX; f0 = Q.f; Q.vel = 0; lt = e.timeStamp; });
+  cv.addEventListener('pointerdown', e => { if (mode !== 'look') return; Q.held = Q.touched = true; Q.calm = false; cv.setPointerCapture(e.pointerId); x0 = lx = e.clientX; f0 = Q.f; Q.vel = 0; lt = e.timeStamp; });
   cv.addEventListener('pointermove', e => { if (!Q.held) return; Q.f = f0 - (e.clientX - x0) * px(); const dt = Math.max(8, e.timeStamp - lt); Q.vel = .6 * Q.vel - .4 * (e.clientX - lx) * px() / dt * 16; lx = e.clientX; lt = e.timeStamp; Q.ask(); });
   const up = () => { if (Q.held) { Q.held = false; Q.vel = clamp(Q.vel, -9, 9); Q.spin(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.tabIndex = 0; cv.addEventListener('keydown', e => { const k = {ArrowLeft: 4, ArrowRight: -4}[e.key]; if (k && mode === 'look') { Q.touched = true; Q.f += k; Q.ask(); e.preventDefault(); } }); }
+  cv.tabIndex = 0; cv.addEventListener('keydown', e => { const k = {ArrowLeft: 4, ArrowRight: -4}[e.key]; if (k && mode === 'look') { Q.touched = true; Q.calm = false; Q.f += k; Q.ask(); e.preventDefault(); } }); }
 
 /* ---- the sand */
 let sand = new Sand($('#sand'), {maxDpr: wide() ? 2 : 1.6, force2d: location.search === '?2d'}), moved = false, busy = false, since = 0, demo = 0;
