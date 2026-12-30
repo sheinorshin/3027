@@ -1,6 +1,6 @@
 import {Sand} from './sand.js?v=2';
 import {T, FINDS, PHRASE} from './text.js?v=2';
-import {Film} from './film.js?v=8';
+import {Film} from './film.js?v=9';
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const wait = ms => new Promise(r => setTimeout(r, ms)), clamp = (x, a, b) => x < a ? a : x > b ? b : x, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const stage = $('#stage'), cv = $('#seq'), cx = cv.getContext('2d'), card = $('#card'), diary = $('#diary'), hint = $('#hint');
@@ -29,8 +29,8 @@ const Q = {id: null, film: null, f: 0, lean: 0, vel: 0,
   ask() { if (!Q.raf) Q.raf = requestAnimationFrame(() => { Q.raf = 0; Q.draw(); }); },
   draw() { const F = Q.film; if (!F?.m || cv.hidden) return; if (Q.lean === 1) Q.calm ? F.drift(Q.f, Q.vel) : F.look(Q.f, Q.vel); const g = Q.lean < 1 ? F.leanAt(Q.lean) : F.turnAt(); if (!g) return;
     const {W, H} = Q, k = F.k, e = k * k * (3 - 2 * k), [rw, rh] = Q.room(), w = F.w, h = F.h;
-    let tx = 800 - 350 * e, ty = 800 - 320 * e; const side = F.old ? 720 : 1600, unit = F.old ? 720 / 2.75 : UNIT; if (F.old) tx = ty = .5; else if (Q.wide) { tx /= w; ty = (ty - Math.round(ty - 450)) / h; } else { ty /= h; tx = (tx - Math.round(tx - 450)) / w; }                    // where the find is in the film picture (cut out of 1600 x 1600)
-    const s0 = Math.max(W, H) / side, s1 = (wide() ? Math.max(rw, rh) / 2.75 : W / 2.4) / unit, x = W / 2 + (Math.min(rw / 2, s1 * (Q.wide && !F.old ? 450 : w / 2)) - W / 2) * e, y = H / 2 + (Math.min(rh / 2, s1 * (Q.wide || F.old ? h / 2 : 480)) - H / 2) * e;
+    let tx = 800 - 350 * e, ty = 800 - 320 * e; if (Q.wide) { tx /= w; ty = (ty - Math.round(ty - 450)) / h; } else { ty /= h; tx = (tx - Math.round(tx - 450)) / w; }                    // where the find is in the film picture (cut out of 1600 x 1600)
+    const s0 = Math.max(W, H) / 1600, s1 = (wide() ? Math.max(rw, rh) / 2.75 : W / 2.4) / UNIT, x = W / 2 + (Math.min(rw / 2, s1 * (Q.wide ? 450 : w / 2)) - W / 2) * e, y = H / 2 + (Math.min(rh / 2, s1 * (Q.wide ? h / 2 : 480)) - H / 2) * e;
     let R = W, B = H; if (e > .3) { const c = card.getBoundingClientRect(); if (wide()) R = Math.min(W, c.left + 12); else B = Math.min(H, c.top + 12); }          // what the card covers needs no picture
     const s = Math.max(s0 + (s1 - s0) * e, x / (tx * w), (R - x) / ((1 - tx) * w), y / (ty * h), (B - y) / ((1 - ty) * h)); cx.drawImage(g, x - tx * w * s, y - ty * h * s, w * s, h * s); },
   /* fresh sand blows over it, from the top left */
@@ -48,7 +48,7 @@ const Q = {id: null, film: null, f: 0, lean: 0, vel: 0,
 
 /* ---- the sand */
 let sand = new Sand($('#sand'), {maxDpr: wide() ? 2 : 1.6, force2d: location.search === '?2d'}), moved = false, busy = false, since = 0, demo = 0;
-const pics = id => ({dig: `img/${id}.webp?v=8`, height: `img/${id}.png`}), put = (id, poke) => sand.load({...pics(id), poke, ...(sand.src ? {} : {cover: 'img/cover.webp'})});
+const pics = id => ({dig: `img/${id}.webp?v=9`, height: `img/${id}.png`}), put = (id, poke) => sand.load({...pics(id), poke, ...(sand.src ? {} : {cover: 'img/cover.webp'})});
 sand.onStroke(s => { const v = s.down && s.sand && mode === 'dig' ? clamp(.15 + s.speed * 1.1, 0, 1) : 0; S.to(S.brush, v, v ? .04 : .12); if (v && !moved && s.id !== 'demo') { moved = true; since = Date.now(); hint.classList.remove('on'); S.play('brush' + (1 + (Math.random() * 4 | 0)), .7); } });
 sand.onProgress(p => { if (mode !== 'dig' || busy) return; if (p > .1 && moved) diary.classList.add('on'); if (p > .66 || (p > .42 && Date.now() - since > 15000)) found(); });
 sand.canvas.addEventListener('keydown', e => { if (mode === 'dig' && !busy && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); moved = true; found(); } });
@@ -75,7 +75,7 @@ async function music() { S.mu = await S.play('end', .7); }
 
 /* ---- everything again, understood */
 async function after() { if (mode === 'after') return; mode = 'after'; const A = $('#after'); A.append(el('h1', '', T.wrong));
-  for (const F of FINDS.slice(0, 6)) { const f = el('article', 'f'), im = el('img', 'im'), d = el('div'), h = el('h2'), p = el('p', '', F.yes), a = el('a', '', `${T.site}: ${F.site}`); im.loading = 'lazy'; im.src = `img/${F.id}_near.webp?v=8`; im.alt = F.alt; h.append(el('s', '', F.name), ' ', el('b', 'ink', F.real)); if (F.sign) p.append(el('i', '', F.sign)); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; d.append(h, p, a); f.append(im, d); A.append(f); }
+  for (const F of FINDS.slice(0, 6)) { const f = el('article', 'f'), im = el('img', 'im'), d = el('div'), h = el('h2'), p = el('p', '', F.yes), a = el('a', '', `${T.site}: ${F.site}`); im.loading = 'lazy'; im.src = `img/${F.id}_near.webp?v=9`; im.alt = F.alt; h.append(el('s', '', F.name), ' ', el('b', 'ink', F.real)); if (F.sign) p.append(el('i', '', F.sign)); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; d.append(h, p, a); f.append(im, d); A.append(f); }
   const F = FINDS[6], l = el('p', 'all', T.all); A.append(l); const f = el('p'), a = el('a', '', `${T.site}: ${F.site}`); a.href = F.url; a.target = '_blank'; a.rel = 'noopener'; const box = el('div', 'f'); box.style.cssText = 'display:block;margin:18px auto 0'; box.append(a); A.append(box);
   const E = $('#end'), Ls = E.querySelector('.lines'); T.end.forEach(t => Ls.append(el('p', '', t))); const come = el('button', 'btn', T.come); come.type = 'button'; come.disabled = true; Ls.append(come); $('#boardtxt').textContent = '';
   A.hidden = E.hidden = false; document.querySelector('footer').hidden = false; document.body.className = ''; E.prepend(sand.canvas); sand.enabled = false; sand.canvas.style.touchAction = 'pan-y'; sand.canvas.tabIndex = -1; put('board', 0).then(() => sand.start());
